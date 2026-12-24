@@ -258,7 +258,7 @@
     const steps = [
       ["Thu thập", "Nạp CSV Kaggle lên HDFS, chia block 128 MB, nhân bản 2", "HDFS"],
       ["Làm sạch (ETL)", "Lọc thiếu, ngoại lai, trùng lặp; chuẩn hóa dòng xe", "Spark · Parquet"],
-      ["Thống kê phân tán", "Job Java đếm, trung bình, min/max theo 17 chiều", "MapReduce · YARN"],
+      ["Thống kê phân tán", "Job Java đếm, trung bình, min/max theo 16 chiều", "MapReduce · YARN"],
       ["Phân tích", "Hơn 20 bảng tổng hợp theo hãng, năm, bang…", "Spark SQL"],
       ["Dự đoán giá", "So sánh 3 thuật toán, chọn mô hình tốt nhất", "Spark MLlib"],
     ];

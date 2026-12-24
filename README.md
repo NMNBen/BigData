@@ -1,10 +1,12 @@
-# 🚗 Xây dựng hệ thống phân tích dữ liệu bán xe và dự đoán giá bán sử dụng Apache Hadoop
+# Xây dựng hệ thống phân tích dữ liệu bán xe và dự đoán giá bán sử dụng Apache Hadoop
 
 *(Big Data Analytics for Car Sales & Price Prediction Pipeline)*
 
 Hệ thống chạy trên **cụm Hadoop nhiều node** (giả lập bằng Docker):
 dữ liệu lưu trên **HDFS**, xử lý bằng **MapReduce (Java)** và **Spark (Python)** trên **YARN**,
 mô hình dự đoán giá huấn luyện bằng **Spark MLlib**, kết quả hiển thị trên **web app Car Price Insight** (FastAPI + HTML/CSS/JS thuần, biểu đồ SVG tự vẽ).
+
+> 📘 **Báo cáo đầy đủ cho nhóm** (quy trình, hướng dẫn sử dụng, kịch bản demo): [docs/BAO_CAO_SAN_PHAM.md](docs/BAO_CAO_SAN_PHAM.md)
 
 ## 1. Kiến trúc
 
@@ -57,7 +59,7 @@ docker compose ps                   # chờ master "healthy"
 
 **Dữ liệu**, chọn 1 trong 2 cách:
 - **Dữ liệu thật (dùng khi demo):** `python scripts/download_data.py`. Script tải *Used Cars Dataset*
-  (Craigslist, ~426k tin, 1.4GB) từ Kaggle, không cần tài khoản, rồi giải nén ra `data/vehicles.csv`.
+  (Craigslist, bản 2026: 295.451 tin, 41 cột, ~1,2GB) từ Kaggle, không cần tài khoản, rồi giải nén ra `data/vehicles.csv`.
   Nguồn: https://www.kaggle.com/datasets/austinreese/craigslist-carstrucks-data
 - **Dữ liệu mẫu (chạy thử nhanh):** `python scripts/generate_sample_data.py --rows 200000`
   → `data/vehicles_sample.csv`.
@@ -135,7 +137,7 @@ Sửa code Python thì không cần build lại vì thư mục dự án được
 - **`master` không healthy:** xem log bằng `docker compose logs master`. Nếu muốn format lại từ đầu: `docker compose down -v`.
 - **Job Spark/MapReduce bị treo ở trạng thái ACCEPTED:** cụm thiếu RAM. Tắt web (`docker compose stop web`) hoặc tăng `memory` trong `.wslconfig`.
 - **Lỗi `bash\r: No such file`:** file `.sh` bị chuyển sang xuống dòng CRLF. Chuyển lại sang LF (VS Code: góc dưới phải, chọn *CRLF → LF*).
-- **Web báo "Chưa có dữ liệu":** chạy pipeline xong thì bấm *🔄 Tải lại dữ liệu* ở thanh bên.
+- **Web báo "Chưa có dữ liệu":** chạy pipeline xong thì bấm *Tải lại dữ liệu* ở góc trên bên phải.
 
 ## Giao diện web — các nguyên tắc thiết kế đã áp dụng
 
