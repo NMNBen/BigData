@@ -18,7 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import PATHS, TSV_COLUMNS, CATEGORICAL_RAW, get_spark  # noqa: E402
 
-from pyspark.sql import functions as F  # noqa: E402
+from pyspark.sql import Window, functions as F  # noqa: E402
 
 REQUIRED_COLUMNS = {
     "id", "price", "year", "manufacturer", "model", "condition", "cylinders", "fuel",
@@ -52,7 +52,27 @@ def normalize_model(col):
     second = F.regexp_extract(cleaned, r"^[a-z0-9\-]+ ([a-z0-9\-]+)", 1)
     two_words = first.isin(TWO_WORD_PREFIXES) | second.isin(TWO_WORD_SUFFIXES)  # "3 series", "e class"
     out = F.when(two_words & (first_two != ""), first_two).otherwise(first)
+    out = F.regexp_replace(out, r"^-+|-+$", "")  # "f150-" -> "f150", "-benz" -> "benz"
     return F.when(out == "", F.lit(None)).otherwise(out)
+
+
+def unify_model_spelling(df):
+    """Gộp các cách viết khác nhau của cùng một dòng xe trong cùng hãng:
+    'f150' / 'f-150', 'crv' / 'cr-v', 'c class' / 'c-class' / 'cclass', ...
+    Khóa so sánh = tên bỏ dấu cách và gạch nối; chọn cách viết phổ biến nhất làm tên chuẩn.
+    """
+    key = F.regexp_replace(F.col("model"), r"[\s\-]", "")
+    variants = (df.filter(F.col("model") != "unknown")
+                  .groupBy("manufacturer", key.alias("model_key"), "model").count())
+    rank = Window.partitionBy("manufacturer", "model_key").orderBy(F.desc("count"), F.asc("model"))
+    canonical = (variants.withColumn("r", F.row_number().over(rank)).filter("r = 1")
+                         .select("manufacturer", "model_key", F.col("model").alias("model_canonical")))
+    merged = variants.groupBy("manufacturer", "model_key").count().filter("count > 1").count()
+    print(f"Gộp cách viết tên dòng xe: {merged} nhóm có nhiều cách viết")
+    return (df.withColumn("model_key", key)
+              .join(F.broadcast(canonical), ["manufacturer", "model_key"], "left")
+              .withColumn("model", F.coalesce("model_canonical", "model"))
+              .drop("model_key", "model_canonical"))
 
 
 def main():
@@ -114,6 +134,7 @@ def main():
             .withColumn("price", F.round("price").cast("int"))
             .withColumn("odometer", F.round("odometer").cast("int"))
             .fillna("unknown", subset=[c for c in CATEGORICAL_RAW if c != "manufacturer"]))
+    df = unify_model_spelling(df)
 
     # 4) Loại tin đăng trùng (Craigslist có rất nhiều tin đăng lại)
     df = df.dropDuplicates(["manufacturer", "model", "year", "odometer", "price", "state"])

@@ -6,3 +6,4 @@ __pycache__/
 mapreduce/target/
 .idea/
 .vscode/
+*.log
