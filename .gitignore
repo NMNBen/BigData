@@ -1,0 +1,8 @@
+data/*.csv
+data/*.zip
+data/kaggle_download/
+__pycache__/
+*.pyc
+mapreduce/target/
+.idea/
+.vscode/

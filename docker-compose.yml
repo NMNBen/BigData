@@ -1,0 +1,81 @@
+# Cụm Hadoop mini: 1 master + 2 worker + 1 client (edge node) + 1 web
+#   docker compose up -d --build
+name: carsales
+
+x-hadoop: &hadoop
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: carsales-hadoop:1.0
+  init: true
+  environment:
+    TZ: Asia/Ho_Chi_Minh
+
+services:
+  master:
+    <<: *hadoop
+    hostname: master
+    command: ["master"]
+    ports:
+      - "9870:9870"    # HDFS NameNode UI
+      - "8088:8088"    # YARN ResourceManager UI
+      - "19888:19888"  # MapReduce JobHistory UI
+    volumes:
+      - namenode:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get 2>/dev/null | grep -q OFF"]
+      interval: 15s
+      timeout: 20s
+      retries: 20
+      start_period: 30s
+
+  worker1:
+    <<: *hadoop
+    hostname: worker1
+    command: ["worker"]
+    ports:
+      - "9864:9864"    # DataNode UI
+      - "8042:8042"    # NodeManager UI
+    volumes:
+      - datanode1:/hadoop/dfs/data
+    depends_on: [master]
+
+  worker2:
+    <<: *hadoop
+    hostname: worker2
+    command: ["worker"]
+    ports:
+      - "9865:9864"
+      - "8043:8042"
+    volumes:
+      - datanode2:/hadoop/dfs/data
+    depends_on: [master]
+
+  client:
+    <<: *hadoop
+    hostname: client
+    command: ["client"]
+    ports:
+      - "4040:4040"    # Spark UI khi job đang chạy
+    volumes:
+      - ./:/project
+    depends_on:
+      master:
+        condition: service_healthy
+
+  web:
+    <<: *hadoop
+    hostname: web
+    command: ["web"]
+    ports:
+      - "8080:8080"    # Web app Car Price Insight
+    volumes:
+      - ./:/project
+    depends_on:
+      master:
+        condition: service_healthy
+
+volumes:
+  namenode:
+  datanode1:
+  datanode2:
