@@ -529,5 +529,44 @@ window.Charts = (function () {
     text(svg, x(o.median), ty + 42, ml, "lbl-2", { "text-anchor": "middle" });
   }
 
-  return { F, card, table, hbar, column, line, scatter, heatmap, tileMap, rangeFigure, ordinal, isDark, hideTip, measure };
+  /* ---------- 8. Biểu đồ chấm: mỗi hàng một nhóm, mỗi chấm một lần đo, vạch đậm = trung bình ---------- */
+  function strip(host, width, o) {
+    const groups = o.groups, fmt = o.format || F.dec(3), rowH = 44;
+    const all = groups.flatMap(g => g.points.map(p => p.value));
+    const pad = (Math.max(...all) - Math.min(...all)) * 0.15 || 0.01;
+    const tk = niceTicks(Math.min(...all) - pad, Math.max(...all) + pad, 5);
+    const labelW = Math.min(Math.max(...groups.map(g => measure(g.label, 12.5, 600))) + 16, width * 0.35);
+    const m = { t: 8, r: 16, b: 28, l: labelW };
+    const pw = width - m.l - m.r, H = m.t + groups.length * rowH + m.b;
+    const x = lin(tk[0], tk[tk.length - 1], 0, pw);
+    const svg = s("svg", { width, height: H, viewBox: `0 0 ${width} ${H}` }, host);
+    const g0 = s("g", { transform: `translate(${m.l},${m.t})` }, svg);
+    const ph = groups.length * rowH;
+    tk.forEach(t => {
+      s("line", { class: "gridline", x1: Math.round(x(t)) + .5, x2: Math.round(x(t)) + .5, y1: 0, y2: ph }, g0);
+      text(g0, x(t), ph + 18, fmt(t), "tick", { "text-anchor": "middle" });
+    });
+    groups.forEach((grp, i) => {
+      const cy = i * rowH + rowH / 2;
+      const col = grp.emphasis === false ? "var(--deemph)" : "var(--series-1)";
+      text(svg, labelW - 12, m.t + cy, fitText(grp.label, labelW - 14), "lbl", { "text-anchor": "end", "dominant-baseline": "central", "font-weight": 600 });
+      const vals = grp.points.map(p => p.value);
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      const range = s("line", { x1: x(lo), x2: x(hi), y1: cy, y2: cy, "stroke-width": 2 }, g0);
+      range.style.stroke = col; range.style.strokeOpacity = "0.35";
+      grp.points.forEach(p => {
+        const g = s("g", { class: "row", tabindex: 0, role: "img", "aria-label": `${grp.label}, ${p.label}: ${fmt(p.value)}` }, g0);
+        s("rect", { class: "hit", x: x(p.value) - 12, y: cy - 12, width: 24, height: 24 }, g);
+        const c = s("circle", { class: "mark", cx: x(p.value), cy, r: 5, "stroke-width": 2 }, g);
+        c.style.fill = col; c.style.stroke = "var(--surface)";
+        bindTip(g, () => grp.label, () => [{ value: fmt(p.value), label: p.label }], c);
+      });
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const mk = s("line", { x1: x(mean), x2: x(mean), y1: cy - 12, y2: cy + 12, "stroke-width": 2.5 }, g0);
+      mk.style.stroke = "var(--text)";
+      text(g0, x(mean), cy - 15, `TB ${fmt(mean)}`, "val", { "text-anchor": "middle" });
+    });
+  }
+
+  return { F, card, table, hbar, column, line, scatter, heatmap, tileMap, rangeFigure, strip, ordinal, isDark, hideTip, measure };
 })();

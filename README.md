@@ -110,6 +110,7 @@ Chạy `docker compose start worker2` để node quay lại cụm.
 docker/            Dockerfile, cấu hình Hadoop/Spark, entrypoint theo vai trò (master/worker/client/web)
 mapreduce/         Job MapReduce Java (Maven), được build tự động khi build image
 spark/             etl_clean.py · analytics.py · train_model.py · common.py (cấu hình chung)
+                   evaluate_seeds.py (thí nghiệm: huấn luyện lại với nhiều seed để đo độ dao động R²)
 web/server.py      Backend REST API (FastAPI)
 web/static/        Giao diện: index.html, css/app.css, js/{app,charts,labels}.js
 web/streamlit_app.py  Dashboard Streamlit cũ (dự phòng: docker compose run -p 8501:8501 web streamlit)
@@ -144,3 +145,14 @@ Sửa code Python thì không cần build lại vì thư mục dự án được
 - **Nhất quán**: design token (màu, khoảng cách, bo góc) dùng chung; một bảng màu xanh duy nhất cho dữ liệu, màu trạng thái chỉ dùng cho trạng thái và luôn kèm icon + chữ.
 - **Truy cập (WCAG)**: skip link, điều hướng bàn phím (tab, phím mũi tên trên biểu đồ), focus rõ ràng, tooltip cả khi focus, mỗi biểu đồ có nút "Xem bảng", tương phản AA, hỗ trợ `prefers-reduced-motion` và chế độ màu cao.
 - **Responsive + giao diện sáng/tối**: menu dạng ngăn kéo trên điện thoại; chế độ tối dùng bậc màu riêng.
+
+## Thí nghiệm độ ổn định của mô hình
+
+Huấn luyện lại 3 thuật toán với 5 cách chia train/test (seed 1, 7, 42, 123, 2024), không ghi đè mô hình đang dùng:
+
+```bash
+docker compose exec client bash -c 'spark-submit --conf spark.yarn.archive=hdfs://master:9000/spark/spark-libs.jar spark/evaluate_seeds.py'
+```
+
+Kết quả (~27 phút) lưu ở `/carsales/experiments/seed_eval`, hiển thị trên trang "Mô hình học máy" sau khi bấm "Tải lại dữ liệu".
+Trên dữ liệu thật: GBT R² = 0.742 ± 0.011 (tốt nhất 4/5 lần), RF 0.733 ± 0.007, LR 0.714 ± 0.012.

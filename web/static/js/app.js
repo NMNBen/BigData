@@ -671,6 +671,56 @@
       table: () => ({ columns: [{ label: "Thuật toán", key: "model" }, { label: "MAE", key: "mae", fmt: F.usd, align: "r" }], rows: byMae }),
     });
 
+    /* --- độ ổn định qua nhiều seed (spark/evaluate_seeds.py) --- */
+    view.appendChild(sectionTitle("Độ ổn định khi chia dữ liệu theo nhiều cách"));
+    const se = d.seed_eval || [];
+    if (!se.length) {
+      view.appendChild(emptyBlock("Chưa chạy thí nghiệm đổi seed", "Huấn luyện lại với nhiều cách chia train/test để đo độ dao động của R².",
+        "docker compose exec client bash -c 'spark-submit --conf spark.yarn.archive=hdfs://master:9000/spark/spark-libs.jar spark/evaluate_seeds.py'"));
+    } else {
+      const seeds = [...new Set(se.map(r => r.seed))].sort((x, y) => x - y);
+      const mean = v => sum(v) / v.length;
+      const sd = v => v.length > 1 ? Math.sqrt(sum(v.map(x => (x - mean(v)) ** 2)) / (v.length - 1)) : 0;
+      const wins = {};
+      seeds.forEach(sd0 => {
+        const w = se.filter(r => r.seed === sd0).sort((x, y) => y.r2 - x.r2)[0];
+        wins[w.key] = (wins[w.key] || 0) + 1;
+      });
+      const summary = [...new Set(se.map(r => r.key))].map(k => {
+        const rs = se.filter(r => r.key === k);
+        const r2 = rs.map(r => r.r2), r2l = rs.map(r => r.r2_log), mae = rs.map(r => r.mae);
+        return { key: k, model: rs[0].model, rs, r2m: mean(r2), r2s: sd(r2), r2min: Math.min(...r2), r2max: Math.max(...r2),
+          r2lm: mean(r2l), r2ls: sd(r2l), maem: mean(mae), wins: wins[k] || 0, __best: k === best.key };
+      }).sort((x, y) => y.r2m - x.r2m);
+      const bs = summary.find(r => r.key === best.key) || summary[0];
+      view.appendChild(el("div", { class: "alert alert-info", style: "margin-bottom:20px" }, icon("i-info"), el("div", null,
+        el("strong", null, `Huấn luyện lại ${seeds.length} lần với ${seeds.length} cách chia train/test khác nhau (seed ${seeds.join(", ")})`),
+        el("span", null, `Chỉ đổi cách chia dữ liệu, R² của ${bs.model} đã dao động từ ${bs.r2min.toFixed(3)} đến ${bs.r2max.toFixed(3)}. `,
+          `Vì vậy nên báo cáo R² ≈ ${bs.r2m.toFixed(2)} ± ${bs.r2s.toFixed(2)} thay vì một con số duy nhất. `,
+          `Trên thang log (nhãn mô hình học), R² gần như không đổi (± ${bs.r2ls.toFixed(3)}): phần dao động đến từ việc vài xe đắt rơi vào tập kiểm tra hay không.`))));
+      const g3 = el("div", { class: "grid" });
+      view.appendChild(g3);
+      C.card(g3, {
+        cls: "col-12", title: "R² của từng lần chia dữ liệu", subtitle: "Mỗi chấm là một seed · vạch đậm là trung bình · đoạn mờ là khoảng dao động",
+        legend: [{ label: "Mô hình đang dùng trên web", color: "var(--series-1)" }, { label: "Mô hình khác", color: "var(--deemph)" }],
+        draw: (b, w) => C.strip(b, w, { groups: summary.map(r => ({ label: r.model, emphasis: r.__best,
+          points: r.rs.slice().sort((x, y) => x.seed - y.seed).map(x => ({ value: x.r2, label: `seed ${x.seed}` })) })) }),
+        table: () => ({ columns: [{ label: "Seed", key: "seed" }, { label: "Thuật toán", key: "model" },
+          { label: "R²", key: "r2", fmt: F.dec(4), align: "r" }, { label: "R² (log)", key: "r2_log", fmt: F.dec(4), align: "r" },
+          { label: "MAE", key: "mae", fmt: F.usd, align: "r" }, { label: "RMSE", key: "rmse", fmt: F.usd, align: "r" }],
+          rows: se.slice().sort((x, y) => x.seed - y.seed || y.r2 - x.r2) }),
+      });
+      const tc = el("section", { class: "card col-12" }, el("div", { class: "card-head" }, el("div", null,
+        el("h3", { class: "card-title" }, "Tổng hợp qua các lần chạy"), el("p", { class: "card-sub" }, "Trung bình ± độ lệch chuẩn"))));
+      C.table(tc, { columns: [{ label: "Thuật toán", render: r => r.model },
+        { label: "R²", render: r => `${r.r2m.toFixed(3)} ± ${r.r2s.toFixed(3)}`, align: "r" },
+        { label: "R² (log)", render: r => `${r.r2lm.toFixed(3)} ± ${r.r2ls.toFixed(3)}`, align: "r" },
+        { label: "MAE TB", render: r => F.usd(r.maem), align: "r" },
+        { label: "Tốt nhất", render: r => `${r.wins}/${seeds.length}`, align: "r" }], rows: summary });
+      tc.appendChild(el("p", { class: "card-foot" }, "“Tốt nhất” = số lần thuật toán có R² cao nhất trong cùng một cách chia dữ liệu."));
+      g3.appendChild(tc);
+    }
+
     view.appendChild(sectionTitle("Mô hình dựa vào đâu để định giá?"));
     const g2 = el("div", { class: "grid" });
     view.appendChild(g2);

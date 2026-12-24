@@ -118,6 +118,8 @@ class Store:
                                     ("rank", "listings", "manufacturer_total"))
             for name in MODEL_FILES:
                 d[name] = self._parquet(f"{PATHS['models']}/{name}")
+            # Thí nghiệm đổi seed (spark/evaluate_seeds.py) — có thể chưa chạy
+            d["seed_eval"] = self._parquet(f"{PATHS['models'].rsplit('/', 1)[0]}/experiments/seed_eval")
             clean = self._parquet(PATHS["clean_parquet"], CLEAN_COLUMNS)
             if clean is not None:  # cùng quy tắc với add_model_features()
                 clean["cylinders_cat"] = clean["cylinders"].map(
@@ -200,7 +202,7 @@ def mapreduce():
 @app.get("/api/model")
 def model_info():
     require_ready()
-    return {k: records(store.get(k)) for k in ("metrics", "feature_importance", "predictions_sample")}
+    return {k: records(store.get(k)) for k in ("metrics", "feature_importance", "predictions_sample", "seed_eval")}
 
 
 @app.get("/api/options")
